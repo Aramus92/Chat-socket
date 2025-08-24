@@ -1,0 +1,168 @@
+<div class="chat-container">
+    <div class="chat-header">Socket Chat</div>
+
+    <!-- Выбор комнаты и ника -->
+    <div class="chat-setup" id="chatSetup">
+        <input type="text" id="username" placeholder="Введите ваш ник" maxlength="32">
+        <select id="roomSelect">
+            <option value="" disabled selected>Выберите комнату</option>
+            <option value="room1">Комната 1</option>
+            <option value="room2">Комната 2</option>
+            <option value="room3">Комната 3</option>
+        </select>
+        <button onclick="joinChat()">Войти в чат</button>
+    </div>
+
+    <!-- Сообщения (скрыты до выбора комнаты) -->
+    <div class="chat-messages" id="messages" style="display:none;"></div>
+
+    <div class="chat-input" id="chatInput" style="display:none;">
+        <input type="text" id="inputMessage" placeholder="Введите сообщение...">
+        <button onclick="sendMessage()">Отправить</button>
+    </div>
+</div>
+
+<style>
+.chat-container {
+    width: 400px;
+    margin: 50px auto;
+    border-radius: 10px;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+    display: flex;
+    flex-direction: column;
+    background-color: #f0f2f5;
+}
+
+.chat-header {
+    background: linear-gradient(90deg, #4b6cb7, #182848);
+    color: white;
+    padding: 15px;
+    font-size: 1.2em;
+    text-align: center;
+}
+
+.chat-setup {
+    display: flex;
+    flex-direction: column;
+    padding: 15px;
+    gap: 10px;
+}
+
+.chat-setup input, .chat-setup select, .chat-setup button {
+    padding: 8px;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+
+.chat-setup button {
+    background: #4b6cb7;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+.chat-messages {
+    flex: 1;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    background-color: #e5e7eb;
+}
+
+.message {
+    padding: 8px 12px;
+    border-radius: 20px;
+    max-width: 70%;
+    word-wrap: break-word;
+}
+
+.message.user {
+    background-color: #4b6cb7;
+    color: white;
+    align-self: flex-end;
+}
+
+.message.other {
+    background-color: #ddd;
+    color: black;
+    align-self: flex-start;
+}
+
+.chat-input {
+    display: flex;
+    padding: 10px;
+    gap: 10px;
+    background-color: #f0f2f5;
+}
+
+.chat-input input {
+    flex: 1;
+    padding: 8px;
+    border-radius: 20px;
+    border: 1px solid #ccc;
+}
+
+.chat-input button {
+    padding: 8px 15px;
+    border-radius: 20px;
+    border: none;
+    background-color: #4b6cb7;
+    color: white;
+    cursor: pointer;
+}
+</style>
+
+<script>
+let ws = null;
+let username = '';
+let room = '';
+
+// Вход в чат после выбора комнаты и ника
+function joinChat() {
+    username = document.getElementById('username').value.trim();
+    room = document.getElementById('roomSelect').value;
+
+    if (!username || !room) {
+        alert('Введите ник и выберите комнату!');
+        return;
+    }
+
+    document.getElementById('chatSetup').style.display = 'none';
+    document.getElementById('messages').style.display = 'flex';
+    document.getElementById('chatInput').style.display = 'flex';
+
+    addMessage('Система', `Вы присоединились к ${room}`);
+
+    ws = new WebSocket(`ws://127.0.0.1:8000/ws/${room}`);
+    ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        addMessage(data.user, data.text);
+    };
+}
+
+// Добавление сообщений
+function addMessage(user, text) {
+    const messagesEl = document.getElementById('messages');
+    const msgEl = document.createElement('div');
+    msgEl.classList.add('message');
+    msgEl.classList.add(user === username ? 'user' : 'other');
+    msgEl.innerHTML = `<span class="username">${user}</span>: ${text}`;
+    messagesEl.appendChild(msgEl);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// Отправка сообщений
+function sendMessage() {
+    const inputEl = document.getElementById('inputMessage');
+    const text = inputEl.value.trim();
+    if (!text || !ws) return;
+
+    ws.send(JSON.stringify({ user: username, text: text }));
+    addMessage(username, text);
+    inputEl.value = '';
+}
+</script>
